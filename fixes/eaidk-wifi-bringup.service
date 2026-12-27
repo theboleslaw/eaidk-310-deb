@@ -1,0 +1,15 @@
+[Unit]
+Description=Enable RK805 CLKOUT2 and re-probe mmc1 SDIO for CYW43455 Wi-Fi
+DefaultDependencies=no
+After=local-fs.target systemd-tmpfiles-setup-dev.service systemd-udevd.service systemd-udev-trigger.service
+Before=sysinit.target network-pre.target
+Wants=systemd-udev-trigger.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/eaidk-wifi-bringup.py
+TimeoutStartSec=45
+
+[Install]
+WantedBy=sysinit.target
