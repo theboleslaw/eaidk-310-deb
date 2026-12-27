@@ -1,0 +1,18 @@
+#!/bin/sh
+# Enable a 1 GiB ZRAM swap device using compressed RAM (no SD/eMMC writes).
+set -eu
+
+modprobe zram num_devices=1
+
+if [ -r /sys/block/zram0/comp_algorithm ]; then
+    ALGO=$(cat /sys/block/zram0/comp_algorithm 2>/dev/null || true)
+    case "$ALGO" in
+        *zstd*) echo zstd > /sys/block/zram0/comp_algorithm ;;
+        *lzo-rle*) echo lzo-rle > /sys/block/zram0/comp_algorithm ;;
+        *lzo*) echo lzo > /sys/block/zram0/comp_algorithm ;;
+    esac
+fi
+
+echo 1073741824 > /sys/block/zram0/disksize
+mkswap /dev/zram0 >/dev/null
+swapon -p 100 /dev/zram0

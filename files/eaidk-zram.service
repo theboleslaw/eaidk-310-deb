@@ -1,0 +1,13 @@
+[Unit]
+Description=Enable 1 GB ZRAM swap
+After=local-fs.target
+Before=multi-user.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/eaidk-zram
+ExecStop=/usr/sbin/swapoff /dev/zram0
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

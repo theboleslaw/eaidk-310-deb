@@ -1,0 +1,13 @@
+[Unit]
+Description=Grow root filesystem to fill SD card
+After=local-fs.target
+Before=multi-user.target
+ConditionPathExists=/usr/sbin/eaidk-grow-root
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/eaidk-grow-root
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

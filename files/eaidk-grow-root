@@ -1,0 +1,51 @@
+#!/bin/sh
+# Grow the root ext4 partition to fill the SD card on first boot.
+set -eu
+
+ROOT=$(findmnt -n -o SOURCE /)
+[ -b "$ROOT" ] || exit 0
+NAME=${ROOT##*/}
+PK=$(lsblk -no PKNAME "$ROOT" | head -n 1)
+[ -n "$PK" ] || exit 0
+DISK="/dev/$PK"
+[ -b "$DISK" ] || exit 0
+PART=$(cat "/sys/class/block/$NAME/partition")
+START=$(cat "/sys/class/block/$NAME/start")
+SIZE=$(cat "/sys/class/block/$NAME/size")
+DISK_SECTORS=$(blockdev --getsz "$DISK")
+LAST_USABLE=$((DISK_SECTORS - 34))
+END=$((START + SIZE - 1))
+[ "$END" -lt "$LAST_USABLE" ] || exit 0
+
+# Only grow if no other partition starts after the root partition.
+for d in /sys/class/block/${PK}*; do
+    [ -r "$d/partition" ] || continue
+    [ "${d##*/}" = "$NAME" ] && continue
+    OTHER_START=$(cat "$d/start")
+    if [ "$OTHER_START" -gt "$START" ]; then
+        exit 0
+    fi
+done
+
+# Extend the partition and relocate the backup GPT to the end of the card.
+printf ', +\n' | sfdisk --no-reread -N "$PART" "$DISK" >/dev/null 2>&1 \
+  || printf ', +\n' | sfdisk --no-reread --force -N "$PART" "$DISK" >/dev/null 2>&1 \
+  || exit 0
+
+partx -u --nr "$PART:$PART" "$DISK" >/dev/null 2>&1 \
+  || partx -u "$DISK" >/dev/null 2>&1 || true
+
+# Wait for the kernel to expose the larger partition, then resize online.
+i=0
+while [ "$i" -lt 10 ]; do
+    NEW_SIZE=$(cat "/sys/class/block/$NAME/size" 2>/dev/null || echo 0)
+    [ "$NEW_SIZE" -gt "$SIZE" ] && break
+    partx -u --nr "$PART:$PART" "$DISK" >/dev/null 2>&1 || true
+    sleep 1
+    i=$((i + 1))
+done
+NEW_SIZE=$(cat "/sys/class/block/$NAME/size" 2>/dev/null || echo 0)
+if [ "$NEW_SIZE" -gt "$SIZE" ]; then
+    resize2fs "$ROOT" >/dev/null 2>&1 || true
+fi
+exit 0
