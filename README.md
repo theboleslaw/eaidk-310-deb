@@ -182,6 +182,41 @@ The image is only written on the SD card. If you remove
 the SD card, the board should still boot whatever is on eMMC (for example a
 Fedora recovery install).
 
+## Optional: protect the boot kernel from `apt upgrade`
+
+This image uses a custom 6.8.4 kernel and old U-Boot boot chain. Newer
+Debian `linux-image-*`, `initramfs-tools` or `u-boot-*` packages could
+replace them and stop the board from booting from SD.
+
+`sudo apt update && sudo apt upgrade` is safe without this, but if you want
+to lock the boot/kernel packages down permanently, run the included
+`protect-boot.sh` script:
+
+```bash
+curl -fLO https://raw.githubusercontent.com/theboleslaw/eaidk-310-deb/main/protect-boot.sh
+chmod +x protect-boot.sh
+sudo ./protect-boot.sh
+```
+
+It installs `/etc/apt/preferences.d/99-eaidk-protect-boot` (pin priority `-1`
+for kernel, initramfs and U-Boot packages) and marks the installed boot
+packages as held:
+
+```bash
+cat /etc/apt/preferences.d/99-eaidk-protect-boot
+apt-mark showhold
+```
+
+Do not use `sudo apt full-upgrade` or `sudo apt dist-upgrade` on this image.
+To temporarily allow a held package again (for example `linux-base`):
+
+```bash
+sudo apt-mark unhold linux-base
+```
+
+Remove or edit `/etc/apt/preferences.d/99-eaidk-protect-boot` if you want to
+lift the APT pin.
+
 ## Release files
 
 Each release includes:
